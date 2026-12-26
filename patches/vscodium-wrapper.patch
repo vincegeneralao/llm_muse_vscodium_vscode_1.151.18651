@@ -1,0 +1,119 @@
+diff --git a/build.sh b/build.sh
+index 304f045..134c072 100755
+--- a/build.sh
++++ b/build.sh
+@@ -24,7 +24,7 @@ if [[ "${SHOULD_BUILD}" == "yes" ]]; then
+     rm -f .build/extensions/ms-vscode.js-debug/src/win32-app-container-tokens.*.node
+ 
+     # generate Group Policy definitions
+-    npm run copy-policy-dto --prefix build
++    pnpm -C build run copy-policy-dto
+     node build/lib/policies/policyGenerator.ts build/lib/policies/policyData.jsonc darwin
+ 
+     npm run gulp "vscode-darwin-${VSCODE_ARCH}-min-packing"
+@@ -44,7 +44,7 @@ if [[ "${SHOULD_BUILD}" == "yes" ]]; then
+       fi
+ 
+       # generate Group Policy definitions
+-      npm run copy-policy-dto --prefix build
++      pnpm -C build run copy-policy-dto
+       node build/lib/policies/policyGenerator.ts build/lib/policies/policyData.jsonc win32
+ 
+       npm run gulp "vscode-win32-${VSCODE_ARCH}-min-packing"
+@@ -65,7 +65,7 @@ if [[ "${SHOULD_BUILD}" == "yes" ]]; then
+     # in CI, packaging will be done by a different job
+     if [[ "${CI_BUILD}" == "no" ]]; then
+       # generate Group Policy definitions
+-      npm run copy-policy-dto --prefix build
++      pnpm -C build run copy-policy-dto
+       node build/lib/policies/policyGenerator.ts build/lib/policies/policyData.jsonc linux
+ 
+       npm run gulp "vscode-linux-${VSCODE_ARCH}-min-packing"
+diff --git a/prepare_vscode.sh b/prepare_vscode.sh
+index 3f551ca..afeb3f8 100755
+--- a/prepare_vscode.sh
++++ b/prepare_vscode.sh
+@@ -134,6 +134,12 @@ cat product.json
+ 
+ # {{{ apply patches
+ 
++# SKIP_PATCHES=yes: the checked-out vscode tree already has every VSCodium patch,
++# action, and branding change applied (the "ported" commit from the 1.151.1 port).
++if [[ "${SKIP_PATCHES:-no}" == "yes" ]]; then
++  echo "SKIP_PATCHES=yes: skipping patch/action application (tree is pre-ported)"
++else
++
+ echo "APP_NAME=\"${APP_NAME}\""
+ echo "APP_NAME_LC=\"${APP_NAME_LC}\""
+ echo "ASSETS_REPOSITORY=\"${ASSETS_REPOSITORY}\""
+@@ -180,6 +186,8 @@ for file in ../patches/user/*.patch; do
+     apply_patch "${file}"
+   fi
+ done
++
++fi
+ # }}}
+ 
+ set -x
+@@ -204,20 +212,18 @@ else
+   fi
+ fi
+ 
+-node build/npm/preinstall.ts
+-
++# VS Code 1.151 switched from npm to pnpm: preinstall/postinstall run as pnpm
++# lifecycle scripts, and the root postinstall also installs the separate
++# remote/ and build/ install roots. The pinned pnpm version comes from
++# "packageManager" in package.json.
+ for i in {1..5}; do # try 5 times
+-  if [[ "${CI_BUILD}" != "no" && "${OS_NAME}" == "osx" ]]; then
+-    CXX=clang++ npm ci && break
+-  else
+-    npm ci && break
+-  fi
++  pnpm install && break
+ 
+   if [[ $i == 5 ]]; then
+-    echo "Npm install failed too many times" >&2
++    echo "pnpm install failed too many times" >&2
+     exit 1
+   fi
+-  echo "Npm install failed $i, trying again..."
++  echo "pnpm install failed $i, trying again..."
+ 
+   sleep $(( 15 * (i + 1)))
+ done
+diff --git a/undo_telemetry.sh b/undo_telemetry.sh
+index 3172d05..f72e24e 100755
+--- a/undo_telemetry.sh
++++ b/undo_telemetry.sh
+@@ -28,16 +28,26 @@ export -f replace_with_debug
+ 
+ d1=$( date +%s )
+ 
++# VS Code 1.151 replaced @vscode/ripgrep with @vscode/ripgrep-universal, which
++# keeps its binaries in per-platform subdirectories of bin/.
++if [[ -x ./node_modules/@vscode/ripgrep/bin/rg ]]; then
++  RG_BIN=./node_modules/@vscode/ripgrep/bin/rg
++elif [[ "${OS_NAME}" == "windows" ]]; then
++  RG_BIN=./node_modules/@vscode/ripgrep-universal/bin/win32-"${VSCODE_ARCH}"/rg.exe
++else
++  RG_BIN=./node_modules/@vscode/ripgrep-universal/bin/"$(node -p 'process.platform + "-" + process.arch')"/rg
++fi
++
+ if [[ "${OS_NAME}" == "linux" ]]; then
+   if [[ ${VSCODE_ARCH} == "x64" ]]; then
+-    ./node_modules/@vscode/ripgrep/bin/rg --no-ignore -l "${SEARCH}" . | xargs -I {} bash -c 'replace_with_debug "${1}" "{}"' _ "${REPLACEMENT}"
++    "${RG_BIN}" --no-ignore -l "${SEARCH}" . | xargs -I {} bash -c 'replace_with_debug "${1}" "{}"' _ "${REPLACEMENT}"
+   else
+     grep -rl --exclude-dir=.git -E "${SEARCH}" . | xargs -I {} bash -c 'replace_with_debug "${1}" "{}"' _ "${REPLACEMENT}"
+   fi
+ elif [[ "${OS_NAME}" == "osx" ]]; then
+-  ./node_modules/@vscode/ripgrep/bin/rg --no-ignore -l "${SEARCH}" . | xargs -I {} bash -c 'replace_with_debug "${1}" "{}"' _ "${REPLACEMENT}"
++  "${RG_BIN}" --no-ignore -l "${SEARCH}" . | xargs -I {} bash -c 'replace_with_debug "${1}" "{}"' _ "${REPLACEMENT}"
+ else
+-  ./node_modules/@vscode/ripgrep/bin/rg --no-ignore --path-separator=// -l "${SEARCH}" . | xargs -I {} bash -c 'replace_with_debug "${1}" "{}"' _ "${REPLACEMENT}"
++  "${RG_BIN}" --no-ignore --path-separator=// -l "${SEARCH}" . | xargs -I {} bash -c 'replace_with_debug "${1}" "{}"' _ "${REPLACEMENT}"
+ fi
+ 
+ d2=$( date +%s )

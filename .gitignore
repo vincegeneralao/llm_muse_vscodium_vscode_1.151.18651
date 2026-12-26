@@ -1,0 +1,9 @@
+# Regenerable build outputs - rebuild with ./update_vscodium.ps1 or ./run_build.sh
+**/node_modules/
+**/out-*/
+**/.build/
+**/VSCode-*/
+**/vscode-reh*/
+**/vscode-cli/
+vscodium/assets/
+**/*.tgz

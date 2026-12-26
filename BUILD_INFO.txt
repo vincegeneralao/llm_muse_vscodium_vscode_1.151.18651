@@ -1,0 +1,26 @@
+VSCodium build - 26 Dec 2026
+============================
+VS Code (upstream):      1.151.1  (latest stable, published 2026-12-19)
+VS Code commit:          5333c1dd678257d8b3d71cbd683e0923ad2d3d0d
+VSCodium release:        1.151.18651
+VSCodium repo:           822731d026fbdad499a488542b56c96c08e9e68d (master)
+Build log:               build.log  (BUILD_EXIT=0)
+
+Toolchain reused from ..\tools:
+  node-v24.22.3-win-x64 (matches VS Code 1.151 .nvmrc), tools\bin\7z.exe, tools\bin\jq.exe
+Plus system: Git for Windows / Git Bash, Python 3.11.9, Rust 1.100, Inno Setup 6.
+
+Note: VSCodium master upstream/stable.json still pins VS Code 1.143.1, whose
+patch set fails on 1.151.1. This build therefore applied the ported
+customizations-1.151.1.patch onto a pristine 1.151.1 checkout (committed),
+with the three 1.151 build-script fixes (pnpm instead of npm, SKIP_PATCHES,
+ripgrep-universal in undo_telemetry.sh), then ran ./dev/build.sh -s -p
+with MSI/WiX disabled.
+
+Artifacts (vscodium\assets\):
+  VSCodiumUserSetup-x64-1.151.18651.exe   235.9 MB  SHA256 02D331B471F09A16ACADF5C87250B9761585B7A62C41A0AA9F0168F2325B8564
+  VSCodiumSetup-x64-1.151.18651.exe       235.9 MB  SHA256 5BDCDA649BBBD97C2F4AEB1E2EE197BD7C0622EC7D4AE844936A25589FE9C319
+  VSCodium-win32-x64-1.151.18651.zip      327.5 MB  SHA256 0192401DC49BABED9E6B96F2DAAE9E44DD504918C882326165413E6C440349DF
+  vscodium-reh-win32-x64-1.151.18651.tar.gz
+  vscodium-reh-web-win32-x64-1.151.18651.tar.gz
+  vscodium-cli-win32-x64-1.151.18651.tar.gz
